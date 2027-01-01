@@ -10,37 +10,20 @@ on:
 jobs:
 
   validate:
-    name: Validate Project Files
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Verify index.html
+      - name: Verify Required Files
         run: |
-          if [ -f index.html ]; then
-            echo "SUCCESS: index.html exists"
-          else
-            echo "ERROR: index.html missing"
-            exit 1
-          fi
-
-      - name: Verify Dockerfile
-        run: |
-          if [ -f Dockerfile ]; then
-            echo "SUCCESS: Dockerfile exists"
-          else
-            echo "ERROR: Dockerfile missing"
-            exit 1
-          fi
-
-      - name: Validation Completed
-        run: echo "Validation completed successfully!"
+          test -f index.html
+          test -f Dockerfile
+          echo "Validation Successful"
 
 
   build:
-    name: Build Docker Image
     runs-on: ubuntu-latest
     needs: validate
 
@@ -51,27 +34,22 @@ jobs:
       - name: Build Docker Image
         run: docker build -t webapp:v1 .
 
-      - name: List Docker Images
-        run: docker images
-
-      - name: Save Docker Image as Archive
+      - name: Save Docker Image
         run: docker save -o webapp.tar webapp:v1
 
-      - name: Upload Docker Image Artifact
+      - name: Upload Docker Image
         uses: actions/upload-artifact@v4
         with:
           name: docker-image
           path: webapp.tar
-          retention-days: 1
 
 
   test:
-    name: Test Docker Application
     runs-on: ubuntu-latest
     needs: build
 
     steps:
-      - name: Download Docker Image Artifact
+      - name: Download Docker Image
         uses: actions/download-artifact@v4
         with:
           name: docker-image
@@ -79,24 +57,15 @@ jobs:
       - name: Load Docker Image
         run: docker load -i webapp.tar
 
-      - name: Verify Docker Image
-        run: docker images
-
-      - name: Start Docker Container
+      - name: Start Container
         run: docker run -d --name webapp-container -p 8080:80 webapp:v1
 
-      - name: Verify Running Container
-        run: docker ps
-
-      - name: Test HTTP Response
+      - name: Verify HTTP Response
         run: |
           sleep 5
           curl -f http://localhost:8080
-          echo "SUCCESS: Application is responding!"
+          echo "Application Test Successful"
 
-      - name: Stop and Remove Container
+      - name: Remove Container
         if: always()
         run: docker rm -f webapp-container || true
-
-      - name: Pipeline Completed
-        run: echo "Multi Job CI Pipeline Executed Successfully!"
